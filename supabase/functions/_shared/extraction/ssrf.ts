@@ -311,7 +311,8 @@ export async function safeFetch(
 
     const contentType = res.headers.get('content-type');
     const mediaType = (contentType ?? '').split(';')[0].trim().toLowerCase();
-    if (mediaType && !allowedContentTypes.includes(mediaType)) {
+    // A missing/empty content-type is disallowed — do not read opaque bodies.
+    if (!mediaType || !allowedContentTypes.includes(mediaType)) {
       try {
         await res.body?.cancel();
       } catch {

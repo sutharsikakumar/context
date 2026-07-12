@@ -1,5 +1,6 @@
 # Day 1 MVP Backend + Frontend Wiring Implementation Brief
 
+
 > **Audience:** Claude Fable acting as the lead engineering orchestrator, coordinating concurrent Claude Opus implementation agents.
 >
 > **Primary objective:** Implement the complete backend foundation and frontend data wiring for a near-invisible personal memory product. Users send links, images, screenshots, videos, and text to the product; the system stores the original evidence, extracts structured context, makes it searchable, and cautiously updates an evidence-backed user profile.

@@ -54,7 +54,10 @@ export interface ProcessingStore {
   loadMemory(memoryId: string): Promise<LoadedMemory | null>;
   /** Signed URL for a private asset (short-lived), or null if unavailable. */
   createSignedAssetUrl(assetPath: string): Promise<string | null>;
-  /** Set status='processing'. Returns false if the memory no longer exists. */
+  /**
+   * Conditionally claim the memory (status='processing'). Returns false when
+   * the memory no longer exists OR is already claimed by a live run.
+   */
   markProcessing(memoryId: string): Promise<boolean>;
   /** Persist title/summary/normalizedText/extraction/content_type/confidence. */
   saveExtraction(memoryId: string, patch: MemoryUpdatePatch): Promise<void>;
@@ -128,10 +131,14 @@ export function createSupabaseStore(
     },
 
     async markProcessing(memoryId) {
+      // Conditional claim: a memory already in 'processing' belongs to another
+      // live run (e.g. a redelivery past the visibility timeout) — refuse the
+      // claim so entities/topics are never double-written.
       const { data, error } = await client
         .from('memories')
         .update({ status: 'processing' })
         .eq('id', memoryId)
+        .neq('status', 'processing')
         .select('id')
         .maybeSingle();
       if (error) throw new Error(`markProcessing failed: ${error.message}`);

@@ -85,6 +85,7 @@ const USER_SAFE_FAILURE_CODE = 'processing_failed';
 export async function processMemory(
   memoryId: string,
   deps: ProcessMemoryDeps,
+  opts?: { reprocess?: boolean },
 ): Promise<ProcessResult> {
   const now = deps.now ?? (() => new Date());
   const providerName = deps.providerName ?? 'fake';
@@ -96,15 +97,26 @@ export async function processMemory(
     return { outcome: 'skipped', memoryId, archive: true, attempt: 0 };
   }
 
+  // Already terminal: the queue path archives without reprocessing. Only the
+  // manual dev trigger (opts.reprocess) may run a terminal memory again.
+  if (
+    !opts?.reprocess &&
+    (memory.status === 'ready' || memory.status === 'needs_review' || memory.status === 'failed')
+  ) {
+    return { outcome: 'skipped', memoryId, archive: true, attempt: memory.processingAttempts };
+  }
+
   // This attempt number (1-based). Terminal when it reaches maxAttempts.
   const attempt = memory.processingAttempts + 1;
   const startedAt = now().toISOString();
 
   try {
-    // Stage 2: lock via status transition.
+    // Stage 2: lock via conditional status transition. A refused claim means
+    // another run is live on this memory — leave the message for redelivery
+    // (do NOT archive); the live run or the poison guard resolves it.
     const locked = await deps.store.markProcessing(memoryId);
     if (!locked) {
-      return { outcome: 'skipped', memoryId, archive: true, attempt };
+      return { outcome: 'skipped', memoryId, archive: false, attempt };
     }
 
     // Stage 3: mark processing run started.

@@ -100,9 +100,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
       apiKey: env('GEMINI_API_KEY'),
     });
   } catch (e) {
-    return errorResponse('INTERNAL_ERROR', 'Failed to embed query', true, {
-      reason: e instanceof Error ? e.message : String(e),
-    });
+    // Log the detail server-side; never echo internal provider errors.
+    console.error('search-memories embed error:', e instanceof Error ? e.message : String(e));
+    return errorResponse('INTERNAL_ERROR', 'Failed to embed query', true);
   }
 
   // --- Hybrid search RPC (scoped to the authenticated user) ----------------
@@ -121,7 +121,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     p_radius_km: f.radiusKm,
   });
   if (rpcError) {
-    return errorResponse('INTERNAL_ERROR', 'Search failed', true, { reason: rpcError.message });
+    console.error('search-memories rpc error:', rpcError.message);
+    return errorResponse('INTERNAL_ERROR', 'Search failed', true);
   }
   const scoreRows: HybridScoreRow[] = Array.isArray(scoreData) ? (scoreData as HybridScoreRow[]) : [];
 
@@ -138,7 +139,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     .select(MEMORY_CARD_COLUMNS)
     .in('id', ids);
   if (memError) {
-    return errorResponse('INTERNAL_ERROR', 'Failed to load memories', true, { reason: memError.message });
+    console.error('search-memories load error:', memError.message);
+    return errorResponse('INTERNAL_ERROR', 'Failed to load memories', true);
   }
   const memoryRows: MemoryRow[] = Array.isArray(memData) ? (memData as MemoryRow[]) : [];
 

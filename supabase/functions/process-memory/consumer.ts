@@ -33,6 +33,11 @@ export interface ConsumerOptions {
   batchSize?: number;
   /** Max read attempts before force-archiving a poison message. */
   maxReadCount?: number;
+  /**
+   * Called before a poison message is archived so the memory row is not left
+   * stranded in a non-terminal status (marks it failed with a user-safe code).
+   */
+  markPoisoned?: (memoryId: string) => Promise<void>;
 }
 
 export interface ConsumerRunResult {
@@ -61,8 +66,15 @@ export async function consumeBatch(
   for (const m of messages) {
     result.processed += 1;
     // Poison-message guard: if pgmq has redelivered this too many times, force
-    // archive so it stops blocking the queue (dead-letter behaviour).
+    // archive so it stops blocking the queue (dead-letter behaviour). Mark the
+    // memory failed first so it does not stay stranded in queued/processing.
     if (m.readCt > maxReadCount) {
+      try {
+        await opts.markPoisoned?.(m.message.memoryId);
+      } catch {
+        // Archiving still proceeds; a stranded status is recoverable later,
+        // a queue blocked by a poison message is not.
+      }
       await queue.archive(opts.queueName, m.msgId);
       result.archived += 1;
       continue;

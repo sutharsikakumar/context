@@ -141,7 +141,8 @@ describe('processMemory — embedding skip on unchanged input', () => {
     await processMemory('mem-1', deps);
     const hashAfterFirst = state.embedding?.input_hash;
 
-    await processMemory('mem-1', deps);
+    // Terminal memories are only reprocessed via the manual trigger path.
+    await processMemory('mem-1', deps, { reprocess: true });
     expect(state.embedding?.input_hash).toBe(hashAfterFirst);
     expect(state.runs.some((r) => r.stage === 'embedding' && r.status === 'skipped')).toBe(true);
   });

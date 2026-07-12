@@ -47,12 +47,10 @@ type AnyClient = any;
 function makeQueueSender(serviceClient: AnyClient): QueueSender {
   return {
     async send(queueName, message) {
-      // pgmq.send(queue_name text, msg jsonb, delay int default 0).
-      // Requires the `pgmq` schema to be reachable by PostgREST (exposed
-      // schema) or an equivalent public wrapper. See README.
+      // PostgREST does not expose the pgmq schema; go through the
+      // service-role-only public wrapper (migration 0004).
       const { error } = await serviceClient
-        .schema('pgmq')
-        .rpc('send', { queue_name: queueName, msg: message });
+        .rpc('pgmq_send', { p_queue_name: queueName, p_message: message });
       return { error };
     },
   };

@@ -45,12 +45,24 @@ function unauthorized(): Response {
   );
 }
 
-/** Constant-time-ish bearer check against the service-role key. */
-function isServiceRole(authHeader: string | null): boolean {
+/**
+ * Constant-time bearer check against the service-role key: compare fixed-length
+ * SHA-256 digests so the comparison cannot leak prefix length via timing.
+ */
+async function isServiceRole(authHeader: string | null): Promise<boolean> {
   if (!authHeader) return false;
   const m = authHeader.match(/^Bearer\s+(.+)$/i);
   if (!m) return false;
-  return m[1] === SUPABASE_SERVICE_ROLE_KEY;
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(m[1])),
+    crypto.subtle.digest('SHA-256', enc.encode(SUPABASE_SERVICE_ROLE_KEY)),
+  ]);
+  const av = new Uint8Array(a);
+  const bv = new Uint8Array(b);
+  let diff = 0;
+  for (let i = 0; i < av.length; i++) diff |= av[i] ^ bv[i];
+  return diff === 0;
 }
 
 /** SSRF fetch deps backed by Deno DNS resolution + global fetch. */
@@ -75,17 +87,17 @@ function makeSafeFetchDeps(): SafeFetchDeps {
 function makeQueueClient(client: AnyClient): QueueClient {
   return {
     async read(queueName, vtSeconds, qty): Promise<QueueMessage[]> {
+      // PostgREST does not expose the pgmq schema; go through the
+      // service-role-only public wrappers (migration 0004).
       const { data, error } = await client
-        .schema('pgmq')
-        .rpc('read', { queue_name: queueName, vt: vtSeconds, qty });
+        .rpc('pgmq_read', { p_queue_name: queueName, p_vt: vtSeconds, p_qty: qty });
       if (error) throw new Error(`pgmq.read failed: ${error.message}`);
       const rows = (data ?? []) as Array<{ msg_id: number; read_ct: number; message: MemoryProcessingMessage }>;
       return rows.map((r) => ({ msgId: r.msg_id, readCt: r.read_ct, message: r.message }));
     },
     async archive(queueName, msgId): Promise<void> {
       const { error } = await client
-        .schema('pgmq')
-        .rpc('archive', { queue_name: queueName, msg_id: msgId });
+        .rpc('pgmq_archive', { p_queue_name: queueName, p_msg_id: msgId });
       if (error) throw new Error(`pgmq.archive failed: ${error.message}`);
     },
   };
@@ -116,7 +128,7 @@ async function handle(req: Request): Promise<Response> {
       { status: 405, headers: jsonHeaders },
     );
   }
-  if (!isServiceRole(req.headers.get('Authorization'))) return unauthorized();
+  if (!(await isServiceRole(req.headers.get('Authorization')))) return unauthorized();
 
   let body: { memoryId?: string } = {};
   try {
@@ -134,9 +146,9 @@ async function handle(req: Request): Promise<Response> {
   });
   const deps = buildPipelineDeps(client);
 
-  // Manual dev trigger: single memory.
+  // Manual dev trigger: single memory (may reprocess a terminal memory).
   if (body.memoryId) {
-    const result = await processMemory(body.memoryId, deps);
+    const result = await processMemory(body.memoryId, deps, { reprocess: true });
     return new Response(JSON.stringify({ mode: 'manual', result }), { status: 200, headers: jsonHeaders });
   }
 
@@ -145,7 +157,20 @@ async function handle(req: Request): Promise<Response> {
   const summary = await consumeBatch(
     queue,
     (message) => processMemory(message.memoryId, deps),
-    { queueName: QUEUE_NAME, visibilityTimeoutSeconds: VISIBILITY_TIMEOUT_S, batchSize: BATCH_SIZE },
+    {
+      queueName: QUEUE_NAME,
+      visibilityTimeoutSeconds: VISIBILITY_TIMEOUT_S,
+      batchSize: BATCH_SIZE,
+      // Poison guard trips only after the pipeline's own retry budget.
+      maxReadCount: MAX_ATTEMPTS + 1,
+      markPoisoned: (memoryId) =>
+        deps.store.markFailure(memoryId, {
+          status: 'failed',
+          failureCode: 'processing_failed',
+          failureMessage: 'Processing could not complete after repeated attempts.',
+          incrementAttempt: false,
+        }),
+    },
   );
   return new Response(JSON.stringify({ mode: 'consumer', summary }), { status: 200, headers: jsonHeaders });
 }
