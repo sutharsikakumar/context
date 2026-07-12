@@ -28,7 +28,9 @@ export function useMemoryRealtime(
 
   // Keep the latest onUpdate without re-subscribing on every render.
   const onUpdateRef = useRef(onUpdate);
-  onUpdateRef.current = onUpdate;
+  useEffect(() => {
+    onUpdateRef.current = onUpdate;
+  });
 
   useEffect(() => {
     if (!memoryId || !enabled) return;

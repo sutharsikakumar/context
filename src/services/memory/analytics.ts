@@ -46,13 +46,13 @@ export async function recordAnalyticsEvent(
     };
     const { error } = await supabase.from('feedback_events').insert(row);
     if (error) {
-      // eslint-disable-next-line no-console
+       
       console.warn(`[analytics] failed to record ${event}:`, error.message);
       return false;
     }
     return true;
   } catch (err) {
-    // eslint-disable-next-line no-console
+     
     console.warn(`[analytics] skipped ${event}:`, (err as Error).message);
     return false;
   }

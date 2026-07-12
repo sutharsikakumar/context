@@ -22,8 +22,7 @@ import type {
   MemorySourceChannel,
   MemorySourceType,
   MemoryStatus,
-} from '@shared/contracts';
-import type { FeedbackEventType, MemoryExtraction } from '@shared/contracts';
+ FeedbackEventType, MemoryExtraction } from '@shared/contracts';
 
 /** Row shape of `public.memories`. Nullable columns mirror the DB defaults. */
 export interface MemoryRow {

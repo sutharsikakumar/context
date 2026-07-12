@@ -24,7 +24,7 @@ const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
 if (!supabaseUrl || !supabaseAnonKey) {
   // Fail loud in development; the app cannot talk to the backend without these.
-  // eslint-disable-next-line no-console
+   
   console.warn(
     '[supabase] Missing EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY. ' +
       'Copy .env.example to .env.local and fill in the local Supabase keys.',

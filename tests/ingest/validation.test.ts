@@ -100,6 +100,6 @@ describe('validateCreateMemoryRequest - rejects', () => {
 
   it('does not read userId from the body (ignored silently)', () => {
     const v = validateCreateMemoryRequest({ ...base, userId: 'attacker-supplied' } as never);
-    expect((v as Record<string, unknown>).userId).toBeUndefined();
+    expect((v as unknown as Record<string, unknown>).userId).toBeUndefined();
   });
 });

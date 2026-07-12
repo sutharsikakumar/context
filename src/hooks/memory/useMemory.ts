@@ -40,7 +40,10 @@ export function useMemory(memoryId: string | null | undefined): UseMemoryResult 
 
   useEffect(() => {
     mounted.current = true;
-    void refresh();
+    // Deferred so the effect itself never sets state synchronously.
+    queueMicrotask(() => {
+      if (mounted.current) void refresh();
+    });
     return () => {
       mounted.current = false;
     };
