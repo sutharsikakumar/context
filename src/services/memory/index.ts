@@ -49,6 +49,9 @@ export {
 export { base64ToArrayBuffer } from './upload';
 export { generateUuid, buildAssetPath, extensionForAsset } from './ids';
 
+export { buildRecordFeedbackArgs, type RecordFeedbackArgs } from './feedback';
+export { createSequenceGuard, type SequenceGuard } from './sequence-guard';
+
 export type {
   CreateTextMemoryInput,
   CreateUrlMemoryInput,

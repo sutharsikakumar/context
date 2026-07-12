@@ -6,18 +6,21 @@
  *   EXPO_PUBLIC_SUPABASE_ANON_KEY
  * The service-role key and any AI-provider key MUST NEVER appear here.
  *
- * ⚠️ React Native runtime notes (do not affect typecheck/tests):
- *  - `@supabase/supabase-js` needs a URL polyfill in React Native. Once
- *    `react-native-url-polyfill` is added to package.json, import
- *    `import 'react-native-url-polyfill/auto';` at the top of the app entry.
- *  - For session persistence across restarts, install
- *    `@react-native-async-storage/async-storage` and pass it as `auth.storage`.
- *    Left unset here so the module has no uninstalled imports; sessions are
- *    in-memory until that package is wired. See integration flags in the PR
- *    summary.
+ * React Native runtime wiring:
+ *  - `react-native-url-polyfill/auto` installs a spec-compliant `URL` on the RN
+ *    runtime (required by @supabase/supabase-js). It is a no-op on web/node
+ *    where `URL` already exists, so importing it here (a module every service
+ *    path pulls in) is safe on every platform.
+ *  - Session persistence uses `@react-native-async-storage/async-storage` on
+ *    native. On web we leave `auth.storage` unset so supabase-js uses its
+ *    default `localStorage`, keeping the web build working.
  */
 
+import 'react-native-url-polyfill/auto';
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -36,10 +39,13 @@ export const supabase: SupabaseClient = createClient(
   supabaseAnonKey ?? 'anon-key-missing',
   {
     auth: {
+      // Native persists sessions via AsyncStorage; web falls back to the
+      // supabase-js default (localStorage) when `storage` is undefined.
+      storage: Platform.OS === 'web' ? undefined : AsyncStorage,
       autoRefreshToken: true,
       persistSession: true,
-      // No URL-based session detection on native.
-      detectSessionInUrl: false,
+      // Only the web build can carry an auth callback in the URL.
+      detectSessionInUrl: Platform.OS === 'web',
     },
   },
 );

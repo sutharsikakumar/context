@@ -12,6 +12,7 @@ import type { MemoryCardDTO } from '@shared/contracts';
 import { supabase } from '@/services/supabase';
 import type { MemoryRow } from '@/types/database';
 import { getMemory } from './memories';
+import { recordAnalyticsEvent } from './analytics';
 import { memoryRowToCardDTO } from './transforms';
 import {
   DEFAULT_POLLING_CONFIG,
@@ -44,6 +45,7 @@ export function subscribeToMemory(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let channel: ReturnType<typeof supabase.channel> | undefined;
   let disposed = false;
+  let readyEmitted = false;
 
   const stopEverything = () => {
     if (disposed) return;
@@ -59,6 +61,12 @@ export function subscribeToMemory(
   const handleCard = (card: MemoryCardDTO) => {
     if (disposed) return;
     onUpdate(card);
+    // Emit the analytics event exactly once, the first time a memory becomes
+    // `ready` (M-6). `needs_review`/`failed` are terminal but not "ready".
+    if (card.status === 'ready' && !readyEmitted) {
+      readyEmitted = true;
+      void recordAnalyticsEvent('memory_processing_ready', { memoryId });
+    }
     if (isTerminalStatus(card.status)) {
       stopEverything();
     }

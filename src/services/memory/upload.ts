@@ -16,9 +16,11 @@ const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
  * (neither is guaranteed in the React Native runtime). Pure and testable.
  */
 export function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  // Strip whitespace and padding; `cleaned` holds only data characters. Each
+  // base64 char carries 6 bits, so N data chars decode to floor(N*6/8) bytes.
+  // (Do NOT also subtract the padding count — the padding is already gone.)
   const cleaned = base64.replace(/[^A-Za-z0-9+/]/g, '');
-  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
-  const byteLength = Math.floor((cleaned.length * 3) / 4) - padding;
+  const byteLength = Math.floor((cleaned.length * 3) / 4);
   const bytes = new Uint8Array(byteLength);
 
   const lookup = new Int16Array(256).fill(-1);

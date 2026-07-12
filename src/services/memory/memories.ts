@@ -15,9 +15,10 @@ import {
 } from '@shared/contracts';
 
 import { supabase, requireUserId } from '@/services/supabase';
-import type { MemoryRow, FeedbackEventInsert } from '@/types/database';
+import type { MemoryRow } from '@/types/database';
 import { invokeEdgeFunction } from './client';
 import { recordAnalyticsEvent } from './analytics';
+import { buildRecordFeedbackArgs } from './feedback';
 import {
   buildAssetPath,
   buildIdempotencyKey,
@@ -141,6 +142,19 @@ export async function uploadAssetAndCreateMemory(
   const ext = extensionForAsset(input.mimeType, input.originalFilename);
   const assetPath = buildAssetPath(userId, memoryId, ext);
 
+  // Optimistic `uploading` card emitted BEFORE the storage upload starts, so
+  // the UI shows a card immediately (M-5). Same id as the queued card below,
+  // so the screen's upsert replaces it once ingest returns.
+  input.onOptimisticCard?.(
+    optimisticCardDTO({
+      id: memoryId,
+      status: 'received',
+      sourceType,
+      title: input.originalFilename ?? 'Upload',
+      capturedAt: nowIso,
+    }),
+  );
+
   await recordAnalyticsEvent('memory_ingest_started', { memoryId, sourceType });
 
   try {
@@ -231,25 +245,20 @@ export async function searchMemories(
 }
 
 /**
- * Submits user feedback by inserting a `feedback_events` row (RLS-scoped).
- * If Agent 1 exposes a `record_feedback` RPC it can be swapped in here without
- * changing call sites. Recompute of beliefs happens server-side.
+ * Submits user feedback via the `record_feedback` RPC (brief §11 / migration
+ * `record_feedback`). The RPC forces the user scope for authenticated callers,
+ * applies the deterministic belief side effects, and de-duplicates replays on
+ * `p_idempotency_key` — so the key must go in that argument, not the payload.
+ * `p_user_id` has no SQL default, so the current user id is passed explicitly.
  */
 export async function submitMemoryFeedback(
   input: SubmitFeedbackRequest,
 ): Promise<void> {
   const userId = await requireUserId();
-  const row: FeedbackEventInsert = {
-    user_id: userId,
-    memory_id: input.memoryId ?? null,
-    belief_id: input.beliefId ?? null,
-    event_type: input.eventType,
-    payload: {
-      ...(input.payload ?? {}),
-      ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
-    },
-  };
-  const { error } = await supabase.from('feedback_events').insert(row);
+  const { error } = await supabase.rpc(
+    'record_feedback',
+    buildRecordFeedbackArgs(userId, input),
+  );
   if (error) throw new Error(`submitMemoryFeedback failed: ${error.message}`);
   await recordAnalyticsEvent('memory_feedback_submitted', {
     memoryId: input.memoryId,

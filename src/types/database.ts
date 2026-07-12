@@ -22,6 +22,7 @@ import type {
   MemorySourceChannel,
   MemorySourceType,
   MemoryStatus,
+  ProfileBeliefStatus,
  FeedbackEventType, MemoryExtraction } from '@shared/contracts';
 
 /** Row shape of `public.memories`. Nullable columns mirror the DB defaults. */
@@ -82,4 +83,19 @@ export interface FeedbackEventRow extends Required<Omit<FeedbackEventInsert, 'pa
   id: string;
   payload: Record<string, unknown>;
   created_at: string;
+}
+
+/**
+ * Row shape of `public.profile_beliefs` (read-only under RLS). Only the columns
+ * the client surfaces are modeled; the promotion engine owns the rest.
+ */
+export interface ProfileBeliefRow {
+  id: string;
+  user_id: string;
+  facet: string;
+  attribute: string;
+  confidence: number;
+  status: ProfileBeliefStatus;
+  supporting_evidence_count: number;
+  last_observed_at: string | null;
 }
