@@ -10,6 +10,7 @@ import type {
   SearchResultItem,
 } from '@shared/contracts';
 import { searchMemories } from '@/services/memory';
+import { createSequenceGuard } from '@/services/memory/sequence-guard';
 
 export interface UseSearchMemoriesResult {
   results: SearchResultItem[];
@@ -30,41 +31,42 @@ export function useSearchMemories(): UseSearchMemoriesResult {
   const [hasSearched, setHasSearched] = useState(false);
   const mounted = useRef(true);
   // Guards against out-of-order responses when searches overlap.
-  const requestSeq = useRef(0);
+  const guard = useRef(createSequenceGuard());
 
   const search = useCallback(
     async (nextQuery: string, filters?: SearchMemoriesRequest['filters']) => {
       const trimmed = nextQuery.trim();
       setQuery(nextQuery);
       if (!trimmed) {
+        guard.current.invalidate();
         setResults([]);
         setHasSearched(false);
         return;
       }
-      const seq = ++requestSeq.current;
+      const token = guard.current.issue();
       setLoading(true);
       setError(null);
       try {
         const res = await searchMemories({ query: trimmed, filters });
-        if (mounted.current && seq === requestSeq.current) {
+        if (mounted.current && guard.current.isCurrent(token)) {
           setResults(res.results);
           setHasSearched(true);
         }
       } catch (err) {
-        if (mounted.current && seq === requestSeq.current) {
+        if (mounted.current && guard.current.isCurrent(token)) {
           setError(err as Error);
           setResults([]);
           setHasSearched(true);
         }
       } finally {
-        if (mounted.current && seq === requestSeq.current) setLoading(false);
+        if (mounted.current && guard.current.isCurrent(token)) setLoading(false);
       }
     },
     [],
   );
 
   const clear = useCallback(() => {
-    requestSeq.current++;
+    guard.current.invalidate();
     setResults([]);
     setQuery('');
     setError(null);

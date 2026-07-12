@@ -32,6 +32,13 @@ export interface UploadAssetInput {
   sourceChannel?: MemorySourceChannel;
   captureContext?: CaptureContext;
   idempotencyKey?: string;
+  /**
+   * Invoked with a client-only `uploading` card BEFORE the storage upload
+   * starts, so the UI can render an optimistic card immediately. The card
+   * carries the pre-assigned memory id, so the later `queued` card (same id)
+   * replaces it on upsert.
+   */
+  onOptimisticCard?: (card: MemoryCardDTO) => void;
 }
 
 export interface ListMemoriesOptions {
