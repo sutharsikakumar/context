@@ -51,9 +51,12 @@ export function base64ToArrayBuffer(base64: string): ArrayBuffer {
  * ArrayBuffer suitable for Supabase Storage upload. Dynamically imports
  * expo-file-system so non-native contexts (tests, web bundler analysis) don't
  * require the package to be present.
+ *
+ * SDK 57: `readAsStringAsync` from the package root is a deprecated stub that
+ * throws at runtime — it must come from `expo-file-system/legacy`.
  */
 export async function readLocalFileAsArrayBuffer(fileUri: string): Promise<ArrayBuffer> {
-  const FileSystem = await import('expo-file-system');
+  const FileSystem = await import('expo-file-system/legacy');
   const base64 = await FileSystem.readAsStringAsync(fileUri, {
     encoding: FileSystem.EncodingType.Base64,
   });

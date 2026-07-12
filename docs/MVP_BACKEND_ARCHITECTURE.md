@@ -42,6 +42,7 @@ POST /functions/v1/search-memories        ── user-token auth
 | `20260711090000_memory_foundation.sql` | extensions (vector, pgmq, pgcrypto), enums, all 9 tables, indexes, `updated_at` + profile-creation triggers, private `memory-assets` bucket, pgmq queue `memory-processing` |
 | `20260711090100_memory_rls.sql` | RLS on every user-owned table (select/insert/update/delete scoped to `auth.uid()`), storage policies (first path segment = uid), memories update-guard trigger (users cannot write `status` or pipeline fields) |
 | `20260711090200_memory_functions.sql` | `search_memories_hybrid(...)`, `apply_preference_evidence(p_user_id, p_memory_id)`, feedback recording |
+| `20260712100000_memory_queue_and_hardening.sql` | service-role-only `pgmq_send/read/archive` wrappers (PostgREST does not expose the pgmq schema), promotion logic aligned with the TS mirror, `record_feedback` extended to action-typed evidence (visited/purchased/useful/not-relevant), derived tables made client-read-only, memories correction-field whitelist |
 
 Tables: `profiles`, `memories`, `memory_entities`, `memory_topics`,
 `memory_embeddings` (vector(768), exact search — no ANN index at MVP volume),

@@ -5,7 +5,12 @@
 > `backend_implementation.md` (the full brief, repo root) before writing code,
 > and MUST stay within their assigned file ownership.
 
-Last updated: 2026-07-11 (foundation commit)
+Last updated: 2026-07-12 (Wave 1 integrated; Wave 2 review fixes applied;
+backend smoke test passing end-to-end on the local stack with the fake
+provider — see docs/MVP_SMOKE_TEST.md. Queue access goes through the
+service-role-only `public.pgmq_send/read/archive` wrappers from migration
+0004; derived tables are client-read-only; feedback flows through the
+`record_feedback` RPC.)
 
 ## 1. Current architecture (as found + foundation added by orchestrator)
 
