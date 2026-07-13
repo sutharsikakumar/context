@@ -50,3 +50,38 @@ supabase/.branches/
 .env/*
 .env
 .env.example
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+service-account*.json
+
+# Local AI tooling
+.claude/
+AGENTS.md
+CLAUDE.md
+
+# Internal documentation
+backend_implementation.md
+
+# Editor and OS files
+.vscode/
+.DS_Store
+
+# Expo and Node
+.expo/
+node_modules/
+dist/
+coverage/
+*.log
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+supabase/.env.*
+*.dump
+*.backup
