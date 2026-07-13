@@ -46,3 +46,7 @@ example
 # Supabase
 supabase/.temp/
 supabase/.branches/
+
+.env/*
+.env
+.env.example

@@ -1,0 +1,1112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context — Codebase Walkthrough</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; }
+
+  :root {
+    --paper: #f5f6f8;
+    --panel: #ffffff;
+    --panel-2: #eef0f4;
+    --ink: #12161f;
+    --ink-2: #414a5c;
+    --ink-3: #6e788c;
+    --rule: #d6dae2;
+    --rule-soft: #e6e9ef;
+    --accent: #2a44d8;
+    --accent-soft: #e2e6fb;
+    --amber: #a86a00;
+    --amber-soft: #f7ecd6;
+    --rose: #b32a3d;
+    --rose-soft: #f8e2e5;
+    --green: #1c6b4b;
+    --green-soft: #dcefe6;
+
+    --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Roboto Mono", Menlo, Consolas, monospace;
+
+    --measure: 68ch;
+    --wide: 1080px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0d1017;
+      --panel: #141924;
+      --panel-2: #1b2130;
+      --ink: #e8ecf4;
+      --ink-2: #a9b3c6;
+      --ink-3: #78839a;
+      --rule: #2a3242;
+      --rule-soft: #212836;
+      --accent: #8fa2ff;
+      --accent-soft: #22294a;
+      --amber: #e0a94a;
+      --amber-soft: #33290f;
+      --rose: #ef8b98;
+      --rose-soft: #3a1c22;
+      --green: #6ed3a6;
+      --green-soft: #123028;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #0d1017;
+    --panel: #141924;
+    --panel-2: #1b2130;
+    --ink: #e8ecf4;
+    --ink-2: #a9b3c6;
+    --ink-3: #78839a;
+    --rule: #2a3242;
+    --rule-soft: #212836;
+    --accent: #8fa2ff;
+    --accent-soft: #22294a;
+    --amber: #e0a94a;
+    --amber-soft: #33290f;
+    --rose: #ef8b98;
+    --rose-soft: #3a1c22;
+    --green: #6ed3a6;
+    --green-soft: #123028;
+  }
+  :root[data-theme="light"] {
+    --paper: #f5f6f8;
+    --panel: #ffffff;
+    --panel-2: #eef0f4;
+    --ink: #12161f;
+    --ink-2: #414a5c;
+    --ink-3: #6e788c;
+    --rule: #d6dae2;
+    --rule-soft: #e6e9ef;
+    --accent: #2a44d8;
+    --accent-soft: #e2e6fb;
+    --amber: #a86a00;
+    --amber-soft: #f7ecd6;
+    --rose: #b32a3d;
+    --rose-soft: #f8e2e5;
+    --green: #1c6b4b;
+    --green-soft: #dcefe6;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: var(--wide);
+    margin: 0 auto;
+    padding: 0 24px 120px;
+  }
+
+  /* ---------- masthead ---------- */
+  .masthead {
+    border-bottom: 1px solid var(--rule);
+    padding: 72px 0 28px;
+    display: grid;
+    gap: 20px;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  h1 {
+    font-family: var(--sans);
+    font-size: clamp(34px, 5.5vw, 58px);
+    line-height: 1.03;
+    letter-spacing: -0.035em;
+    font-weight: 680;
+    text-wrap: balance;
+    margin: 0;
+  }
+  h1 em {
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+  .standfirst {
+    max-width: var(--measure);
+    color: var(--ink-2);
+    font-size: 19px;
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-3);
+    padding-top: 6px;
+  }
+  .facts b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* ---------- structure ---------- */
+  section { padding-top: 64px; }
+  .sec-head {
+    display: grid;
+    grid-template-columns: 3.5rem 1fr;
+    gap: 0 20px;
+    align-items: baseline;
+    border-top: 1px solid var(--rule-soft);
+    padding-top: 16px;
+    margin-bottom: 22px;
+  }
+  .sec-num {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+  }
+  h2 {
+    font-size: clamp(24px, 3vw, 32px);
+    letter-spacing: -0.025em;
+    font-weight: 640;
+    margin: 0;
+    text-wrap: balance;
+  }
+  h3 {
+    font-size: 18px;
+    letter-spacing: -0.01em;
+    font-weight: 640;
+    margin: 34px 0 10px;
+  }
+  p, ul, ol { max-width: var(--measure); }
+  p { margin: 0 0 16px; }
+  ul, ol { margin: 0 0 16px; padding-left: 1.2em; }
+  li { margin-bottom: 7px; }
+  a { color: var(--accent); }
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: var(--panel-2);
+    border: 1px solid var(--rule-soft);
+    border-radius: 3px;
+    padding: 1px 5px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  strong { font-weight: 640; }
+
+  /* ---------- panels & diagrams ---------- */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    margin: 26px 0;
+    overflow: hidden;
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--rule-soft);
+    background: var(--panel-2);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .panel-body { padding: 22px 16px; overflow-x: auto; }
+  .panel-body svg { display: block; margin: 0 auto; min-width: 640px; }
+  .panel-note {
+    border-top: 1px solid var(--rule-soft);
+    padding: 10px 16px;
+    font-size: 13.5px;
+    color: var(--ink-3);
+    background: var(--panel-2);
+  }
+
+  svg text { font-family: var(--mono); fill: var(--ink); }
+  .n-box { fill: var(--panel-2); stroke: var(--rule); }
+  .n-accent { fill: var(--accent-soft); stroke: var(--accent); }
+  .n-amber { fill: var(--amber-soft); stroke: var(--amber); }
+  .n-rose { fill: var(--rose-soft); stroke: var(--rose); }
+  .n-green { fill: var(--green-soft); stroke: var(--green); }
+  .edge { stroke: var(--ink-3); fill: none; }
+  .edge-dash { stroke: var(--ink-3); fill: none; stroke-dasharray: 4 4; }
+  .t { font-size: 12px; }
+  .t-sm { font-size: 10.5px; fill: var(--ink-3); }
+  .t-lbl { font-size: 10px; fill: var(--ink-3); letter-spacing: 0.08em; }
+  .t-hd { font-size: 12px; font-weight: 600; }
+
+  /* ---------- tables ---------- */
+  .table-scroll { overflow-x: auto; margin: 22px 0; }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 560px;
+    font-size: 14.5px;
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 14px 10px 0;
+    border-bottom: 1px solid var(--rule-soft);
+    vertical-align: top;
+  }
+  th {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    border-bottom: 1px solid var(--rule);
+  }
+  td code { white-space: nowrap; }
+
+  /* ---------- stage ladder ---------- */
+  .stages { counter-reset: stage; display: grid; gap: 0; margin: 26px 0; }
+  .stage {
+    display: grid;
+    grid-template-columns: 2.6rem 1fr;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rule-soft);
+    max-width: none;
+  }
+  .stage:first-child { border-top: 1px solid var(--rule); }
+  .stage-n {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+    padding-top: 2px;
+  }
+  .stage-b { font-size: 15px; }
+  .stage-b b { display: block; font-weight: 620; margin-bottom: 2px; }
+  .stage-b span { color: var(--ink-2); font-size: 14px; }
+
+  /* ---------- callout ---------- */
+  .call {
+    border-left: 2px solid var(--accent);
+    background: var(--panel);
+    padding: 14px 18px;
+    margin: 24px 0;
+    font-size: 15px;
+    color: var(--ink-2);
+    max-width: var(--measure);
+  }
+  .call b { color: var(--ink); }
+
+  .formula {
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.9;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    padding: 16px;
+    margin: 22px 0;
+    overflow-x: auto;
+    color: var(--ink);
+  }
+  .formula em { color: var(--accent); font-style: normal; }
+
+  .pill {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    padding: 2px 7px;
+    border-radius: 2px;
+    border: 1px solid;
+    white-space: nowrap;
+  }
+  .p-ok { color: var(--green); border-color: var(--green); background: var(--green-soft); }
+  .p-warn { color: var(--amber); border-color: var(--amber); background: var(--amber-soft); }
+  .p-bad { color: var(--rose); border-color: var(--rose); background: var(--rose-soft); }
+  .p-live { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+
+  footer {
+    margin-top: 80px;
+    border-top: 1px solid var(--rule);
+    padding-top: 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  @media (max-width: 640px) {
+    .sec-head { grid-template-columns: 1fr; gap: 4px; }
+    body { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="eyebrow">Codebase walkthrough · /Users/sutharsikakumar/context</div>
+    <h1>You save things. It figures out <em>what you're like.</em></h1>
+    <p class="standfirst">
+      Context is a memory-capture app: an Expo client for saving links, photos and notes,
+      and a Supabase backend that turns each saved item into structured, searchable knowledge —
+      and quietly accumulates evidence about your preferences while it does.
+    </p>
+    <div class="facts">
+      <span>Expo SDK <b>57</b> · RN 0.86 · React 19</span>
+      <span>Supabase · Postgres + pgvector + pgmq</span>
+      <span><b>3</b> Edge Functions</span>
+      <span><b>9</b> tables</span>
+      <span><b>212</b> tests passing</span>
+    </div>
+  </header>
+
+  <!-- ============================================================ -->
+  <section>
+    <div class="sec-head"><div class="sec-num">01</div><h2>The shape of the whole thing</h2></div>
+
+    <p>
+      Everything in the repo serves one loop. The user saves something. It gets ingested fast and
+      queued. A worker pulls it off the queue and runs it through an AI extraction pipeline. What
+      comes out is a structured record you can search semantically — plus <em>preference evidence</em>
+      that updates a running model of the user's tastes. Feedback on results feeds back into that model.
+    </p>
+
+    <div class="panel">
+      <div class="panel-head"><span>System planes</span><span>capture → process → retrieve</span></div>
+      <div class="panel-body">
+        <svg viewBox="0 0 900 420" role="img" aria-label="Four-plane architecture: Expo client, Edge Functions, Postgres, AI providers">
+          <!-- client plane -->
+          <rect class="n-box" x="20" y="20" width="200" height="380" rx="3"/>
+          <text class="t-lbl" x="34" y="42">EXPO CLIENT</text>
+          <rect class="n-accent" x="36" y="58" width="168" height="34" rx="2"/>
+          <text class="t" x="48" y="80">app/index.tsx</text>
+          <rect class="n-box" x="36" y="102" width="168" height="34" rx="2"/>
+          <text class="t" x="48" y="124">hooks/memory/*</text>
+          <rect class="n-box" x="36" y="146" width="168" height="34" rx="2"/>
+          <text class="t" x="48" y="168">services/memory/*</text>
+          <rect class="n-box" x="36" y="190" width="168" height="34" rx="2"/>
+          <text class="t" x="48" y="212">services/supabase</text>
+          <text class="t-sm" x="36" y="248">anon key + user JWT only</text>
+          <text class="t-sm" x="36" y="266">realtime + bounded polling</text>
+          <text class="t-sm" x="36" y="284">optimistic cards</text>
+
+          <!-- edge plane -->
+          <rect class="n-box" x="270" y="20" width="230" height="380" rx="3"/>
+          <text class="t-lbl" x="284" y="42">EDGE FUNCTIONS (DENO)</text>
+          <rect class="n-accent" x="286" y="58" width="198" height="46" rx="2"/>
+          <text class="t-hd" x="298" y="78">ingest-memory</text>
+          <text class="t-sm" x="298" y="94">user JWT · validate · enqueue</text>
+          <rect class="n-amber" x="286" y="118" width="198" height="46" rx="2"/>
+          <text class="t-hd" x="298" y="138">process-memory</text>
+          <text class="t-sm" x="298" y="154">service role · 16-stage pipeline</text>
+          <rect class="n-accent" x="286" y="178" width="198" height="46" rx="2"/>
+          <text class="t-hd" x="298" y="198">search-memories</text>
+          <text class="t-sm" x="298" y="214">user JWT · hybrid retrieval</text>
+          <rect class="n-box" x="286" y="238" width="198" height="60" rx="2"/>
+          <text class="t" x="298" y="258">_shared/</text>
+          <text class="t-sm" x="298" y="275">auth · http · ai · extraction</text>
+          <text class="t-sm" x="298" y="290">profile · contracts</text>
+
+          <!-- db plane -->
+          <rect class="n-box" x="550" y="20" width="200" height="380" rx="3"/>
+          <text class="t-lbl" x="564" y="42">POSTGRES</text>
+          <rect class="n-box" x="566" y="58" width="168" height="30" rx="2"/>
+          <text class="t" x="578" y="78">9 tables · RLS</text>
+          <rect class="n-box" x="566" y="96" width="168" height="30" rx="2"/>
+          <text class="t" x="578" y="116">pgvector(768)</text>
+          <rect class="n-amber" x="566" y="134" width="168" height="30" rx="2"/>
+          <text class="t" x="578" y="154">pgmq queue</text>
+          <rect class="n-box" x="566" y="172" width="168" height="30" rx="2"/>
+          <text class="t" x="578" y="192">4 RPCs</text>
+          <rect class="n-box" x="566" y="210" width="168" height="30" rx="2"/>
+          <text class="t" x="578" y="230">storage (private)</text>
+          <text class="t-sm" x="566" y="262">every row scoped to</text>
+          <text class="t-sm" x="566" y="278">auth.uid()</text>
+
+          <!-- ai plane -->
+          <rect class="n-box" x="790" y="20" width="90" height="380" rx="3" stroke-dasharray="4 4"/>
+          <text class="t-lbl" x="802" y="42">AI</text>
+          <rect class="n-box" x="800" y="58" width="70" height="30" rx="2"/>
+          <text class="t-sm" x="810" y="77">gemini</text>
+          <rect class="n-green" x="800" y="96" width="70" height="30" rx="2"/>
+          <text class="t-sm" x="810" y="115">fake</text>
+          <text class="t-sm" x="800" y="150">swappable</text>
+          <text class="t-sm" x="800" y="166">provider</text>
+
+          <!-- edges -->
+          <path class="edge" d="M220 80 H286" marker-end="url(#a)"/>
+          <path class="edge" d="M220 200 H286" marker-end="url(#a)"/>
+          <path class="edge" d="M484 81 H566" marker-end="url(#a)"/>
+          <path class="edge" d="M484 141 H566" marker-end="url(#a)"/>
+          <path class="edge" d="M484 201 H566" marker-end="url(#a)"/>
+          <path class="edge-dash" d="M484 141 C 520 141, 520 320, 300 320 C 240 320, 230 260, 220 250" marker-end="url(#a)"/>
+          <text class="t-sm" x="330" y="338">realtime status → client</text>
+          <path class="edge" d="M484 148 C 700 148, 700 100, 800 90" marker-end="url(#a)"/>
+
+          <defs>
+            <marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0 0 L7 3.5 L0 7 z" fill="currentColor" style="color: var(--ink-3)"/>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+      <div class="panel-note">Nothing in the client talks to an AI provider, and nothing in the client can write a processing field. Both are structural, not conventional — enforced by RLS and a table trigger.</div>
+    </div>
+
+    <h3>Where the code lives</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Path</th><th>What it is</th></tr></thead>
+        <tbody>
+          <tr><td><code>shared/contracts/</code></td><td>The single source of truth for every type crossing a boundary. Locked — enums are <code>as const</code> arrays so they double as runtime validators in both Deno and Node.</td></tr>
+          <tr><td><code>supabase/migrations/</code></td><td>Four SQL migrations: schema → RLS → RPCs → hardening.</td></tr>
+          <tr><td><code>supabase/functions/</code></td><td>Three Edge Functions plus <code>_shared/</code>. Each function has exactly one Deno-coupled file (<code>index.ts</code>); all logic sits in pure sibling modules.</td></tr>
+          <tr><td><code>src/services/memory/</code></td><td>The typed client: create, list, search, upload, subscribe, feedback.</td></tr>
+          <tr><td><code>src/hooks/memory/</code></td><td>React state wrappers over those services.</td></tr>
+          <tr><td><code>tests/</code></td><td>212 vitest tests across ingest, processing, search and frontend — all running against the pure modules with a deterministic fake AI provider.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="call">
+      <b>The contracts trick.</b> <code>supabase functions deploy</code> only bundles files under <code>supabase/functions/</code>,
+      so a generated copy of the contracts lives at <code>_shared/contracts/</code>, synced by <code>npm run contracts:sync</code>.
+      Same types, two import paths: <code>@shared/contracts</code> in the app, relative <code>.ts</code> imports in Deno.
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section>
+    <div class="sec-head"><div class="sec-num">02</div><h2>The data model</h2></div>
+
+    <p>
+      Nine tables. <code>memories</code> is the spine; everything else either derives from a memory
+      (entities, topics, embedding), records what happened to it (processing runs, feedback), or
+      accumulates across memories into a picture of the user (evidence → beliefs).
+    </p>
+
+    <div class="panel">
+      <div class="panel-head"><span>Entity relationships</span><span>migration 0001</span></div>
+      <div class="panel-body">
+        <svg viewBox="0 0 900 480" role="img" aria-label="Entity relationship diagram of the nine tables">
+          <!-- auth.users -->
+          <rect class="n-box" x="30" y="20" width="150" height="40" rx="2" stroke-dasharray="4 4"/>
+          <text class="t-hd" x="42" y="38">auth.users</text>
+          <text class="t-sm" x="42" y="52">Supabase Auth</text>
+
+          <!-- profiles -->
+          <rect class="n-box" x="30" y="100" width="150" height="52" rx="2"/>
+          <text class="t-hd" x="42" y="120">profiles</text>
+          <text class="t-sm" x="42" y="135">1:1, auto-created</text>
+          <text class="t-sm" x="42" y="147">by trigger</text>
+
+          <!-- memories -->
+          <rect class="n-accent" x="290" y="80" width="200" height="130" rx="2"/>
+          <text class="t-hd" x="304" y="102">memories</text>
+          <text class="t-sm" x="304" y="120">status · source_type</text>
+          <text class="t-sm" x="304" y="136">raw_text · asset_path</text>
+          <text class="t-sm" x="304" y="152">title · summary</text>
+          <text class="t-sm" x="304" y="168">extraction (jsonb)</text>
+          <text class="t-sm" x="304" y="184">search_tsv (generated)</text>
+          <text class="t-sm" x="304" y="200">uq(user_id, idempotency_key)</text>
+
+          <!-- derived -->
+          <rect class="n-box" x="580" y="20" width="180" height="36" rx="2"/>
+          <text class="t" x="592" y="43">memory_entities</text>
+          <rect class="n-box" x="580" y="66" width="180" height="36" rx="2"/>
+          <text class="t" x="592" y="89">memory_topics</text>
+          <rect class="n-box" x="580" y="112" width="180" height="46" rx="2"/>
+          <text class="t" x="592" y="132">memory_embeddings</text>
+          <text class="t-sm" x="592" y="148">vector(768) · input_hash</text>
+          <rect class="n-box" x="580" y="168" width="180" height="46" rx="2"/>
+          <text class="t" x="592" y="188">processing_runs</text>
+          <text class="t-sm" x="592" y="204">stage · attempt · latency</text>
+
+          <!-- evidence chain -->
+          <rect class="n-amber" x="290" y="270" width="200" height="60" rx="2"/>
+          <text class="t-hd" x="304" y="292">preference_evidence</text>
+          <text class="t-sm" x="304" y="308">facet · attribute · polarity</text>
+          <text class="t-sm" x="304" y="322">computed_weight</text>
+
+          <rect class="n-green" x="580" y="270" width="180" height="60" rx="2"/>
+          <text class="t-hd" x="594" y="292">profile_beliefs</text>
+          <text class="t-sm" x="594" y="308">short/long score</text>
+          <text class="t-sm" x="594" y="322">status ladder</text>
+
+          <rect class="n-box" x="30" y="270" width="180" height="60" rx="2"/>
+          <text class="t-hd" x="44" y="292">feedback_events</text>
+          <text class="t-sm" x="44" y="308">opened · useful</text>
+          <text class="t-sm" x="44" y="322">visited · purchased</text>
+
+          <!-- edges -->
+          <path class="edge" d="M105 60 V100" marker-end="url(#b)"/>
+          <path class="edge" d="M180 120 C 240 120, 240 130, 290 130" marker-end="url(#b)"/>
+          <path class="edge" d="M490 110 C 540 110, 540 38, 580 38" marker-end="url(#b)"/>
+          <path class="edge" d="M490 120 C 540 120, 540 84, 580 84" marker-end="url(#b)"/>
+          <path class="edge" d="M490 135 H580" marker-end="url(#b)"/>
+          <path class="edge" d="M490 180 C 540 180, 540 190, 580 190" marker-end="url(#b)"/>
+          <path class="edge" d="M390 210 V270" marker-end="url(#b)"/>
+          <path class="edge" d="M490 300 H580" marker-end="url(#b)"/>
+          <text class="t-sm" x="497" y="292">apply_preference_evidence()</text>
+          <path class="edge-dash" d="M210 300 H290" marker-end="url(#b)"/>
+          <text class="t-sm" x="212" y="290">record_feedback()</text>
+
+          <text class="t-lbl" x="580" y="380">DERIVED — PIPELINE WRITES, CLIENT READS ONLY</text>
+          <path class="edge-dash" d="M575 375 H500" />
+          <text class="t-sm" x="30" y="420">Every table carries user_id and is fenced by RLS to auth.uid(). Deleting a user cascades everything.</text>
+
+          <defs>
+            <marker id="b" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0 0 L7 3.5 L0 7 z" fill="currentColor" style="color: var(--ink-3)"/>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+    </div>
+
+    <p>
+      Two details on <code>memories</code> carry a lot of weight. <code>search_tsv</code> is a
+      <em>generated</em> tsvector — title weighted A, summary B, normalized text C — so full-text
+      search stays correct without any application code maintaining it. And the unique index on
+      <code>(user_id, idempotency_key)</code> is what makes ingestion safe to retry: a duplicate
+      submit can only ever collide, never duplicate.
+    </p>
+  </section>
+
+  <!-- ============================================================ -->
+  <section>
+    <div class="sec-head"><div class="sec-num">03</div><h2>Flow one — capture</h2></div>
+
+    <p>
+      The ingest endpoint is deliberately dumb and fast. It does no fetching, no AI, no analysis.
+      Its whole job is: prove who you are, validate the payload, write one row, put one message on
+      a queue, and return. Anything slow happens later, out of the user's way.
+    </p>
+
+    <div class="panel">
+      <div class="panel-head"><span>POST /functions/v1/ingest-memory</span><span>ingest-memory/index.ts</span></div>
+      <div class="panel-body">
+        <svg viewBox="0 0 900 430" role="img" aria-label="Ingestion sequence from client through storage, database and queue">
+          <!-- lanes -->
+          <text class="t-lbl" x="30" y="26">CLIENT</text>
+          <text class="t-lbl" x="250" y="26">INGEST FN</text>
+          <text class="t-lbl" x="500" y="26">STORAGE</text>
+          <text class="t-lbl" x="680" y="26">POSTGRES</text>
+          <line class="edge-dash" x1="70" y1="36" x2="70" y2="400"/>
+          <line class="edge-dash" x1="300" y1="36" x2="300" y2="400"/>
+          <line class="edge-dash" x1="540" y1="36" x2="540" y2="400"/>
+          <line class="edge-dash" x1="730" y1="36" x2="730" y2="400"/>
+
+          <!-- upload first (asset path only) -->
+          <path class="edge" d="M70 60 H540" marker-end="url(#c)"/>
+          <text class="t-sm" x="90" y="54">① upload {userId}/{memoryId}/original.ext  (assets only, direct from client)</text>
+
+          <path class="edge" d="M70 96 H300" marker-end="url(#c)"/>
+          <text class="t-sm" x="90" y="90">② POST CreateMemoryRequest + Bearer &lt;user JWT&gt;</text>
+
+          <rect class="n-accent" x="230" y="112" width="150" height="26" rx="2"/>
+          <text class="t-sm" x="242" y="129">authenticate → userId</text>
+          <rect class="n-box" x="230" y="144" width="150" height="26" rx="2"/>
+          <text class="t-sm" x="242" y="161">validate body</text>
+          <rect class="n-box" x="230" y="176" width="150" height="26" rx="2"/>
+          <text class="t-sm" x="242" y="193">canonicalize URL</text>
+
+          <path class="edge" d="M300 224 H540" marker-end="url(#c)"/>
+          <text class="t-sm" x="312" y="218">③ assert asset owned + exists</text>
+
+          <path class="edge" d="M300 260 H730" marker-end="url(#c)"/>
+          <text class="t-sm" x="312" y="254">④ idempotency lookup → existing? return it</text>
+
+          <path class="edge" d="M300 296 H730" marker-end="url(#c)"/>
+          <text class="t-sm" x="312" y="290">⑤ insert memories row  status = queued</text>
+
+          <path class="edge" d="M300 332 H730" marker-end="url(#c)"/>
+          <text class="t-sm" x="312" y="326">⑥ pgmq_send('memory-processing', msg)</text>
+
+          <path class="edge" d="M300 380 H70" marker-end="url(#c)"/>
+          <text class="t-sm" x="90" y="374">⑦ { memoryId, status: 'queued' }  ← returns in ms</text>
+
+          <rect class="n-rose" x="600" y="344" width="270" height="24" rx="2"/>
+          <text class="t-sm" x="610" y="360">if enqueue fails → delete the row, fail loudly</text>
+
+          <defs>
+            <marker id="c" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0 0 L7 3.5 L0 7 z" fill="currentColor" style="color: var(--ink-3)"/>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+      <div class="panel-note">Step ⑦'s compensating delete is the interesting one: a memory row with no queue message would sit in <code>queued</code> forever. Rather than leave an orphan, ingest rolls back so a client retry can cleanly recreate it.</div>
+    </div>
+
+    <h3>Three things ingest is careful about</h3>
+    <ul>
+      <li><strong>Identity comes only from the token.</strong> A <code>userId</code> in the request body is ignored — the id is read from the verified JWT via <code>authenticateRequest</code>.</li>
+      <li><strong>Assets are proven, not trusted.</strong> <code>parseAssetPath</code> rejects traversal and absolute paths, <code>assertAssetOwnership</code> requires the first path segment to equal the caller's uid, and the file is confirmed to exist in the bucket before the row is written.</li>
+      <li><strong>Duplicates return, they don't error.</strong> Re-posting the same <code>idempotencyKey</code> — or losing a race against yourself, caught via SQLSTATE <code>23505</code> — returns the original memory with <code>duplicateOfMemoryId</code> set.</li>
+    </ul>
+  </section>
+
+  <!-- ============================================================ -->
+  <section>
+    <div class="sec-head"><div class="sec-num">04</div><h2>Flow two — processing</h2></div>
+
+    <p>
+      <code>process-memory</code> runs under the service-role key only (checked with a constant-time
+      digest comparison, so a wrong key can't leak its length through timing). It has two modes:
+      drain a batch from the queue, or process one memory by id as a dev trigger.
+    </p>
+
+    <h3>The consumer loop</h3>
+    <div class="panel">
+      <div class="panel-head"><span>pgmq semantics</span><span>process-memory/consumer.ts</span></div>
+      <div class="panel-body">
+        <svg viewBox="0 0 880 300" role="img" aria-label="Queue consumer: read with visibility timeout, process, archive or redeliver">
+          <rect class="n-amber" x="30" y="110" width="150" height="60" rx="2"/>
+          <text class="t-hd" x="44" y="134">memory-processing</text>
+          <text class="t-sm" x="44" y="152">pgmq queue</text>
+
+          <path class="edge" d="M180 128 H270" marker-end="url(#d)"/>
+          <text class="t-sm" x="184" y="120">read(vt=60s, qty=5)</text>
+
+          <rect class="n-box" x="270" y="100" width="160" height="80" rx="2"/>
+          <text class="t-hd" x="284" y="124">read_ct &gt; max?</text>
+          <text class="t-sm" x="284" y="142">poison guard</text>
+          <text class="t-sm" x="284" y="160">(attempts + 1)</text>
+
+          <path class="edge" d="M350 180 V235 H540" marker-end="url(#d)"/>
+          <text class="t-sm" x="360" y="228">yes → mark failed, archive (dead-letter)</text>
+
+          <path class="edge" d="M430 140 H520" marker-end="url(#d)"/>
+          <text class="t-sm" x="436" y="132">no</text>
+
+          <rect class="n-accent" x="520" y="100" width="160" height="80" rx="2"/>
+          <text class="t-hd" x="534" y="128">processMemory()</text>
+          <text class="t-sm" x="534" y="148">16-stage pipeline</text>
+          <text class="t-sm" x="534" y="166">never throws</text>
+
+          <path class="edge" d="M680 122 H790" marker-end="url(#d)"/>
+          <text class="t-sm" x="686" y="114">terminal → archive</text>
+          <rect class="n-green" x="790" y="106" width="70" height="32" rx="2"/>
+          <text class="t-sm" x="800" y="126">archived</text>
+
+          <path class="edge" d="M600 180 C 600 250, 120 250, 105 170" marker-end="url(#d)"/>
+          <text class="t-sm" x="300" y="268">retryable → leave message; VT lapses; pgmq redelivers</text>
+
+          <defs>
+            <marker id="d" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0 0 L7 3.5 L0 7 z" fill="currentColor" style="color: var(--ink-3)"/>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+      <div class="panel-note">Two independent retry budgets, layered: the pipeline counts <code>processing_attempts</code> on the row; pgmq counts <code>read_ct</code> on the message. The poison guard only trips <em>after</em> the pipeline's own budget is exhausted, so a message can never block the queue permanently — and a dead-lettered message always marks its memory failed first, so no row is stranded mid-status.</div>
+    </div>
+
+    <h3>The sixteen stages</h3>
+    <p>
+      This genuinely is a sequence, so it's numbered like one. Stages 1 and 15 belong to the consumer;
+      the pipeline owns 2–14 and 16.
+    </p>
+
+    <div class="stages">
+      <div class="stage"><div class="stage-n">01</div><div class="stage-b"><b>Claim the message</b><span>Consumer reads with a 60-second visibility timeout.</span></div></div>
+      <div class="stage"><div class="stage-n">02</div><div class="stage-b"><b>Lock via conditional status transition</b><span><code>markProcessing</code> flips <code>queued → processing</code> only if it's still <code>queued</code>. A refused claim means another run is live — the message is left for redelivery rather than double-processed.</span></div></div>
+      <div class="stage"><div class="stage-n">03</div><div class="stage-b"><b>Open a processing run</b><span>A row in <code>processing_runs</code> per stage per attempt: provider, model, latency, token units.</span></div></div>
+      <div class="stage"><div class="stage-n">04</div><div class="stage-b"><b>Load the source</b><span>Row plus, for private assets, a short-lived signed URL.</span></div></div>
+      <div class="stage"><div class="stage-n">05</div><div class="stage-b"><b>Route by modality and build model input</b><span>text / web / youtube / instagram / image / video / file. URL modalities get an SSRF-guarded metadata fetch first.</span></div></div>
+      <div class="stage"><div class="stage-n">06</div><div class="stage-b"><b>Extract</b><span>The provider returns strict structured JSON — never prose. Gemini enforces this with a <code>responseSchema</code>.</span></div></div>
+      <div class="stage"><div class="stage-n">07</div><div class="stage-b"><b>Validate, or repair</b><span>Strict check first; on failure, a bounded repair coerces enums and clamps confidences. Any repair flags the memory for review. Unrecoverable output gets a synthesised low-confidence fallback so the item is still findable.</span></div></div>
+      <div class="stage"><div class="stage-n">08</div><div class="stage-b"><b>Store title, summary, normalized text, extraction</b><span>The generated tsvector updates itself from these.</span></div></div>
+      <div class="stage"><div class="stage-n">09</div><div class="stage-b"><b>Replace entities and topics</b><span>Replace, not append — so a retry can't duplicate them.</span></div></div>
+      <div class="stage"><div class="stage-n">10</div><div class="stage-b"><b>Embed the normalized text</b><span>768 dimensions. Skipped entirely when the <code>input_hash</code> is unchanged — a re-run costs no tokens.</span></div></div>
+      <div class="stage"><div class="stage-n">11</div><div class="stage-b"><b>Upsert the embedding</b><span>Keyed on <code>memory_id</code>, carrying the hash that produced it.</span></div></div>
+      <div class="stage"><div class="stage-n">12</div><div class="stage-b"><b>Build preference evidence</b><span>Only if the extraction says this reflects the user's own interest. See §5.</span></div></div>
+      <div class="stage"><div class="stage-n">13</div><div class="stage-b"><b>Apply evidence to beliefs</b><span>The <code>apply_preference_evidence</code> RPC recomputes affected beliefs from full history.</span></div></div>
+      <div class="stage"><div class="stage-n">14</div><div class="stage-b"><b>Resolve the status</b><span><span class="pill p-ok">ready</span> or <span class="pill p-warn">needs_review</span>, with reasons.</span></div></div>
+      <div class="stage"><div class="stage-n">15</div><div class="stage-b"><b>Archive the message</b><span>Consumer, on any terminal outcome.</span></div></div>
+      <div class="stage"><div class="stage-n">16</div><div class="stage-b"><b>Record the outcome</b><span>Latency, model, units, status — all in <code>processing_runs</code>.</span></div></div>
+    </div>
+
+    <h3>Status lifecycle</h3>
+    <div class="panel">
+      <div class="panel-head"><span>Single writer per transition</span><span>memories.status</span></div>
+      <div class="panel-body">
+        <svg viewBox="0 0 880 250" role="img" aria-label="Memory status state machine">
+          <rect class="n-box" x="20" y="100" width="100" height="40" rx="2"/>
+          <text class="t" x="42" y="125">received</text>
+          <path class="edge" d="M120 120 H175" marker-end="url(#e)"/>
+          <rect class="n-accent" x="175" y="100" width="100" height="40" rx="2"/>
+          <text class="t" x="204" y="125">queued</text>
+          <path class="edge" d="M275 120 H340" marker-end="url(#e)"/>
+          <rect class="n-amber" x="340" y="100" width="110" height="40" rx="2"/>
+          <text class="t" x="360" y="125">processing</text>
+
+          <path class="edge" d="M450 110 C 520 110, 540 60, 610 60" marker-end="url(#e)"/>
+          <rect class="n-green" x="610" y="40" width="110" height="40" rx="2"/>
+          <text class="t" x="643" y="65">ready</text>
+
+          <path class="edge" d="M450 120 H610" marker-end="url(#e)"/>
+          <rect class="n-amber" x="610" y="100" width="110" height="40" rx="2"/>
+          <text class="t" x="627" y="125">needs_review</text>
+
+          <path class="edge" d="M450 130 C 520 130, 540 190, 610 190" marker-end="url(#e)"/>
+          <rect class="n-rose" x="610" y="170" width="110" height="40" rx="2"/>
+          <text class="t" x="645" y="195">failed</text>
+
+          <path class="edge-dash" d="M395 140 C 395 225, 225 225, 225 140" marker-end="url(#e)"/>
+          <text class="t-sm" x="245" y="220">retryable failure: attempt++, back to queued</text>
+
+          <text class="t-sm" x="740" y="65">searchable</text>
+          <text class="t-sm" x="740" y="125">searchable</text>
+          <text class="t-sm" x="740" y="195">preserved, not searchable</text>
+          <text class="t-sm" x="20" y="175">ingest fn writes</text>
+          <text class="t-sm" x="340" y="175">processor writes — the client never can</text>
+
+          <defs>
+            <marker id="e" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0 0 L7 3.5 L0 7 z" fill="currentColor" style="color: var(--ink-3)"/>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+      <div class="panel-note"><span class="pill p-warn">needs_review</span> is a flag, not a quarantine — flagged memories are still fully searchable. Review is about trusting the <em>extraction</em>, not about hiding the item.</div>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section>
+    <div class="sec-head"><div class="sec-num">05</div><h2>The profile engine</h2></div>
+
+    <p>
+      This is the most opinionated part of the codebase, and the part most carefully kept out of the
+      prompt. The model is allowed to <em>propose</em> that a save reflects an interest; it is never
+      allowed to decide how much that counts. Every weight and threshold lives in
+      <code>shared/contracts/profile.ts</code> as a constant.
+    </p>
+
+    <h3>Step one: is this even about the user?</h3>
+    <p>
+      <code>buildPreferenceEvidence</code> discards the whole extraction's candidate evidence unless
+      the model set <code>shouldAffectProfile</code> and named the interest owner as <code>user</code>.
+      Something saved as a gift, or for a colleague, is assigned the action type
+      <code>saved_for_someone_else</code> — whose weight is exactly <code>0.0</code>. It's recorded,
+      and it changes nothing.
+    </p>
+
+    <h3>Step two: how much does it count?</h3>
+    <div class="formula">
+computedWeight =
+    <em>polarity</em>            −1 or +1
+  × <em>actionWeight</em>        passive_save 0.10 · marked_interested 0.65 · purchased 1.00 · marked_not_interested −0.85
+  × <em>extractionConfidence</em>  how sure the model was about this attribute
+  × <em>ownershipConfidence</em>   how sure it was that this is *your* interest
+  × <em>intentConfidence</em>      how sure it was about why you saved it
+  × <em>sourceReliability</em>     typed text 1.00 · photo 0.90 · web link 0.75 · instagram 0.60
+
+  → clamped to [−1, 1]
+    </div>
+    <p>
+      Note what that multiplication buys: a passive save of something the model only half-understood,
+      from a promotional Instagram link, ends up contributing a weight in the low hundredths. It takes
+      repetition, or an explicit action, to move a belief.
+    </p>
+
+    <h3>Step three: the promotion ladder</h3>
+    <div class="panel">
+      <div class="panel-head"><span>Belief status</span><span>_shared/profile/promotion.ts + apply_preference_evidence</span></div>
+      <div class="panel-body">
+        <svg viewBox="0 0 880 320" role="img" aria-label="Belief promotion ladder from candidate to active with contested, shifting and rejected states">
+          <rect class="n-box" x="30" y="130" width="130" height="46" rx="2"/>
+          <text class="t-hd" x="56" y="150">candidate</text>
+          <text class="t-sm" x="44" y="167">first sighting</text>
+
+          <path class="edge" d="M160 153 H250" marker-end="url(#f)"/>
+          <text class="t-sm" x="163" y="145">3 saves</text>
+          <text class="t-sm" x="163" y="185">2 distinct days</text>
+
+          <rect class="n-accent" x="250" y="130" width="130" height="46" rx="2"/>
+          <text class="t-hd" x="282" y="150">emerging</text>
+          <text class="t-sm" x="262" y="167">a hunch</text>
+
+          <path class="edge" d="M380 153 H470" marker-end="url(#f)"/>
+          <text class="t-sm" x="383" y="145">5 items · 3 days</text>
+          <text class="t-sm" x="383" y="185">ownership ≥ 0.70</text>
+
+          <rect class="n-green" x="470" y="130" width="130" height="46" rx="2"/>
+          <text class="t-hd" x="508" y="150">active</text>
+          <text class="t-sm" x="482" y="167">believed</text>
+
+          <rect class="n-amber" x="690" y="40" width="150" height="42" rx="2"/>
+          <text class="t-hd" x="704" y="60">contested</text>
+          <text class="t-sm" x="704" y="75">≥2 contradictions</text>
+
+          <rect class="n-amber" x="690" y="130" width="150" height="42" rx="2"/>
+          <text class="t-hd" x="704" y="150">shifting</text>
+          <text class="t-sm" x="704" y="165">|short − long| ≥ 0.4</text>
+
+          <rect class="n-rose" x="690" y="220" width="150" height="42" rx="2"/>
+          <text class="t-hd" x="704" y="240">rejected_by_user</text>
+          <text class="t-sm" x="704" y="255">sticky · needs ≥0.6 to escape</text>
+
+          <path class="edge-dash" d="M600 145 C 640 145, 650 61, 690 61" marker-end="url(#f)"/>
+          <path class="edge-dash" d="M600 153 H690" marker-end="url(#f)"/>
+          <path class="edge-dash" d="M600 165 C 640 165, 650 241, 690 241" marker-end="url(#f)"/>
+
+          <path class="edge" d="M95 176 C 95 290, 535 290, 535 176" marker-end="url(#f)"/>
+          <text class="t-sm" x="230" y="285">explicit confirmation → straight to active</text>
+
+          <defs>
+            <marker id="f" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0 0 L7 3.5 L0 7 z" fill="currentColor" style="color: var(--ink-3)"/>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+      <div class="panel-note">Each belief carries two exponential moving averages: a short-term score (α = 0.35, reacts fast) and a long-term one (β = 0.08, reacts slowly). The <em>gap</em> between them is the signal — a widening gap with repeated recent evidence means your taste is moving, and the belief goes <span class="pill p-warn">shifting</span> rather than being silently overwritten.</div>
+    </div>
+
+    <div class="call">
+      <b>Why it's idempotent by construction.</b> <code>apply_preference_evidence</code> doesn't
+      add a delta to a belief. It recomputes each affected belief from its complete evidence history.
+      Reprocess a memory ten times and the beliefs land in exactly the same place — the promotion
+      engine can't be double-counted into. The SQL and the TypeScript in <code>promotion.ts</code>
+      are deliberate mirrors of one another, so the rules can be unit-tested without a database.
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section>
+    <div class="sec-head"><div class="sec-num">06</div><h2>Flow three — search</h2></div>
+
+    <p>
+      One RPC does the retrieval, blending three signals. The Edge Function embeds the query, calls
+      the RPC, loads the matched rows under RLS, signs thumbnails only for what it's about to return,
+      and explains each hit in plain language.
+    </p>
+
+    <div class="panel">
+      <div class="panel-head"><span>search_memories_hybrid</span><span>migration 0003</span></div>
+      <div class="panel-body">
+        <svg viewBox="0 0 880 300" role="img" aria-label="Hybrid search scoring: vector 0.55, full text 0.30, recency 0.15">
+          <rect class="n-box" x="30" y="30" width="150" height="40" rx="2"/>
+          <text class="t" x="44" y="55">"ice cream nearby"</text>
+          <path class="edge" d="M180 50 H250" marker-end="url(#g)"/>
+          <rect class="n-accent" x="250" y="30" width="150" height="40" rx="2"/>
+          <text class="t-sm" x="262" y="48">EmbeddingProvider</text>
+          <text class="t-sm" x="262" y="63">→ vector(768)</text>
+
+          <!-- three components -->
+          <rect class="n-accent" x="180" y="120" width="180" height="52" rx="2"/>
+          <text class="t-hd" x="194" y="140">vector similarity</text>
+          <text class="t-sm" x="194" y="157">1 − cosine distance</text>
+          <text class="t-hd" x="378" y="150">× 0.55</text>
+
+          <rect class="n-box" x="180" y="182" width="180" height="52" rx="2"/>
+          <text class="t-hd" x="194" y="202">full-text rank</text>
+          <text class="t-sm" x="194" y="219">ts_rank_cd, normalized</text>
+          <text class="t-hd" x="378" y="212">× 0.30</text>
+
+          <rect class="n-box" x="180" y="244" width="180" height="52" rx="2"/>
+          <text class="t-hd" x="194" y="264">recency</text>
+          <text class="t-sm" x="194" y="281">1 / (1 + ageDays/30)</text>
+          <text class="t-hd" x="378" y="274">× 0.15</text>
+
+          <path class="edge" d="M450 146 C 490 146, 490 200, 530 200" marker-end="url(#g)"/>
+          <path class="edge" d="M450 208 H530" marker-end="url(#g)"/>
+          <path class="edge" d="M450 270 C 490 270, 490 216, 530 216" marker-end="url(#g)"/>
+
+          <rect class="n-green" x="530" y="180" width="130" height="48" rx="2"/>
+          <text class="t-hd" x="558" y="200">score</text>
+          <text class="t-sm" x="544" y="217">order desc, limit ≤50</text>
+
+          <path class="edge" d="M660 204 H730" marker-end="url(#g)"/>
+          <rect class="n-box" x="730" y="180" width="130" height="48" rx="2"/>
+          <text class="t-sm" x="742" y="200">signed thumbnails</text>
+          <text class="t-sm" x="742" y="217">+ match reasons</text>
+
+          <text class="t-sm" x="30" y="140">filters: content type ·</text>
+          <text class="t-sm" x="30" y="156">source · date range ·</text>
+          <text class="t-sm" x="30" y="172">lat/lon + radius (haversine)</text>
+          <path class="edge-dash" d="M155 150 H180"/>
+
+          <text class="t-sm" x="530" y="270">no embedding on a memory → vector term is 0; it can still match on text</text>
+
+          <defs>
+            <marker id="g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0 0 L7 3.5 L0 7 z" fill="currentColor" style="color: var(--ink-3)"/>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+      <div class="panel-note">The RPC is <code>SECURITY DEFINER</code> but forces <code>v_user := auth.uid()</code> for any non-service caller — passing someone else's <code>p_user_id</code> gets you your own results, not theirs.</div>
+    </div>
+
+    <p>
+      Match reasons are built in pure TypeScript from the component scores plus lexical overlap:
+      <em>“Mentions ‘ice cream’”</em>, <em>“Strong match in meaning”</em>, <em>“Located near Lisbon”</em>,
+      <em>“Saved recently”</em>. There is always at least one, so a result never appears unexplained.
+    </p>
+  </section>
+
+  <!-- ============================================================ -->
+  <section>
+    <div class="sec-head"><div class="sec-num">07</div><h2>Closing the loop — feedback</h2></div>
+
+    <p>
+      Search and browse produce actions, and actions are evidence. When you mark a result useful,
+      visit the place, or buy the product, the client calls the <code>record_feedback</code> RPC —
+      which does more than log an event. For strong actions it mints new <code>preference_evidence</code>
+      rows with a much higher action weight and recomputes the affected beliefs on the spot.
+    </p>
+
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>User action</th><th>Action type</th><th>Weight</th><th>Effect</th></tr></thead>
+        <tbody>
+          <tr><td>Saves an item</td><td><code>passive_save</code></td><td>0.10</td><td>A whisper. Needs repetition.</td></tr>
+          <tr><td>Searches, then opens a result</td><td><code>searched_and_selected</code></td><td>0.30</td><td>Intent, not just impulse.</td></tr>
+          <tr><td>Marks it useful</td><td><code>marked_interested</code></td><td>0.65</td><td>Strong.</td></tr>
+          <tr><td>Visits / completes / purchases</td><td><code>visited_or_completed</code></td><td>1.00</td><td>Maximum — they acted in the real world.</td></tr>
+          <tr><td>Marks not relevant</td><td><code>marked_not_interested</code></td><td>−0.85</td><td>Contradicting evidence; can push a belief to <span class="pill p-warn">contested</span>.</td></tr>
+          <tr><td>Rejects a belief outright</td><td><code>explicitly_disliked</code></td><td>−1.00</td><td><span class="pill p-bad">rejected_by_user</span> — sticky.</td></tr>
+          <tr><td>Saved for someone else</td><td><code>saved_for_someone_else</code></td><td>0.00</td><td>Recorded; changes nothing. By design.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section>
+    <div class="sec-head"><div class="sec-num">08</div><h2>The client</h2></div>
+
+    <p>
+      Expo SDK 57 with expo-router. The memory layer is three tiers: <code>services/memory/*</code>
+      (typed calls), <code>hooks/memory/*</code> (React state), <code>components/memory/*</code>
+      (composer, list, card, search bar). The home screen composes all of it and never blocks on
+      one item's processing.
+    </p>
+
+    <div class="panel">
+      <div class="panel-head"><span>What the user sees while a memory processes</span><span>realtime.ts + polling.ts</span></div>
+      <div class="panel-body">
+        <svg viewBox="0 0 880 260" role="img" aria-label="Optimistic card, realtime subscription and bounded polling fallback">
+          <rect class="n-box" x="30" y="40" width="140" height="44" rx="2"/>
+          <text class="t-sm" x="42" y="60">pick image</text>
+          <text class="t-sm" x="42" y="75">/ type text</text>
+
+          <path class="edge" d="M170 62 H240" marker-end="url(#h)"/>
+          <rect class="n-accent" x="240" y="30" width="170" height="64" rx="2"/>
+          <text class="t-hd" x="254" y="52">optimistic card</text>
+          <text class="t-sm" x="254" y="69">rendered BEFORE the</text>
+          <text class="t-sm" x="254" y="84">upload even starts</text>
+
+          <path class="edge" d="M410 62 H480" marker-end="url(#h)"/>
+          <rect class="n-box" x="480" y="30" width="150" height="64" rx="2"/>
+          <text class="t-sm" x="492" y="52">same memoryId →</text>
+          <text class="t-sm" x="492" y="69">upsert replaces it</text>
+          <text class="t-sm" x="492" y="84">when ingest returns</text>
+
+          <rect class="n-accent" x="240" y="140" width="170" height="44" rx="2"/>
+          <text class="t-sm" x="254" y="160">Realtime channel</text>
+          <text class="t-sm" x="254" y="176">postgres_changes</text>
+
+          <rect class="n-box" x="240" y="196" width="170" height="44" rx="2"/>
+          <text class="t-sm" x="254" y="216">bounded polling</text>
+          <text class="t-sm" x="254" y="232">fallback, capped</text>
+
+          <path class="edge" d="M410 162 C 460 162, 470 130, 520 130" marker-end="url(#h)"/>
+          <path class="edge" d="M410 218 C 460 218, 470 140, 520 140" marker-end="url(#h)"/>
+          <rect class="n-green" x="520" y="112" width="180" height="46" rx="2"/>
+          <text class="t-sm" x="532" y="132">whichever sees it first</text>
+          <text class="t-sm" x="532" y="148">wins → card updates</text>
+
+          <path class="edge" d="M700 135 H780" marker-end="url(#h)"/>
+          <rect class="n-box" x="780" y="112" width="90" height="46" rx="2"/>
+          <text class="t-sm" x="790" y="132">terminal →</text>
+          <text class="t-sm" x="790" y="148">both stop</text>
+
+          <text class="t-sm" x="30" y="160">subscribed only for</text>
+          <text class="t-sm" x="30" y="176">non-terminal cards</text>
+
+          <defs>
+            <marker id="h" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0 0 L7 3.5 L0 7 z" fill="currentColor" style="color: var(--ink-3)"/>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+      <div class="panel-note">The polling state machine (<code>polling.ts</code>) is pure — no timers, no I/O — so “stops on terminal status”, “never exceeds the attempt cap”, and “never polls the whole list” are all unit-tested facts rather than hopes. Search results replace the grid via a sequence guard, so a slow earlier query can't overwrite a fast later one.</div>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section>
+    <div class="sec-head"><div class="sec-num">09</div><h2>Security, stated plainly</h2></div>
+
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Surface</th><th>Control</th></tr></thead>
+        <tbody>
+          <tr><td>Identity</td><td>Always derived from the verified JWT. A <code>userId</code> in a request body is ignored everywhere.</td></tr>
+          <tr><td>Every table</td><td>RLS on, select/insert/update/delete all scoped to <code>auth.uid()</code>.</td></tr>
+          <tr><td>Derived tables</td><td>Entities, topics, embeddings, evidence, beliefs: client-readable, <em>client-unwritable</em>. Insert/update/delete revoked. The promotion engine can't be poisoned from a phone.</td></tr>
+          <tr><td><code>memories</code> updates</td><td>A trigger whitelists the fields a client may correct (title, summary, content type, raw text…). <code>status</code>, <code>extraction</code>, <code>processing_attempts</code> are pipeline-owned.</td></tr>
+          <tr><td>Storage</td><td>Private bucket. Policies require the first path segment to equal <code>auth.uid()::text</code>. Reads are short-lived signed URLs, issued only for rows being returned.</td></tr>
+          <tr><td>The queue</td><td>PostgREST doesn't expose the <code>pgmq</code> schema at all. Access goes through three <code>SECURITY DEFINER</code> wrappers granted to <code>service_role</code> only — explicitly revoked from <code>anon</code> and <code>authenticated</code>.</td></tr>
+          <tr><td><code>process-memory</code></td><td>Service-role bearer only, compared in constant time via SHA-256 digests.</td></tr>
+          <tr><td>User-submitted URLs</td><td>SSRF guard: http/https only, DNS-resolved private/localhost/reserved-IP rejection <em>per hop</em>, ≤3 redirects, 8s timeout, 5 MB cap, content-type checks.</td></tr>
+          <tr><td>Client bundle</td><td>Contains exactly two secrets-shaped values: the Supabase URL and the anon key. No service-role key, no AI key, ever.</td></tr>
+          <tr><td>Errors &amp; logs</td><td>Users get a safe <code>failure_code</code>; the raw provider/DB error is truncated into <code>processing_runs</code> for operators. Tokens and bodies are never logged.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section>
+    <div class="sec-head"><div class="sec-num">10</div><h2>How it stays testable</h2></div>
+
+    <p>
+      The organising rule of the whole backend: <strong>each Edge Function has exactly one file that
+      touches Deno.</strong> <code>index.ts</code> reads env, builds clients, injects dependencies.
+      Everything else — validation, canonicalization, modality routing, extraction repair, evidence
+      weighting, the promotion ladder, the consumer loop, the scoring transforms, the polling state
+      machine — is a pure module with injected I/O.
+    </p>
+    <p>
+      That's why 212 vitest tests can cover a Deno-and-Postgres system in about a second, with no
+      Docker and no network. The <code>fake</code> AI provider completes the picture: deterministic
+      keyword-rule extraction and a hashed 768-dim unit vector, so the entire pipeline proves out
+      end-to-end without an API key.
+    </p>
+
+    <div class="formula">
+npm test                      <em># 212 tests, ~1s, no network</em>
+npm run typecheck             <em># tsc over app + shared + tests</em>
+npx supabase start            <em># local stack</em>
+npx supabase db reset         <em># apply all 4 migrations clean</em>
+npm run supabase:functions    <em># serve the three Edge Functions</em>
+npm run contracts:sync        <em># regenerate the bundled contracts copy</em>
+    </div>
+
+    <div class="call">
+      <b>One thing worth knowing.</b> <code>search-memories/embedding.ts</code> still carries its own
+      local embedding adapter — a leftover from the parallel build, flagged in its own header as
+      “swap to the shared <code>_shared/ai</code> provider at integration”. Query embeddings and
+      document embeddings should come from the same code path; today they come from two implementations
+      that happen to agree. Worth closing before the provider switches from <code>fake</code> to Gemini.
+    </div>
+  </section>
+
+  <footer>
+    Read from the working tree at db3cee2 · 4 migrations · 3 Edge Functions · 9 tables · 212/212 tests green
+  </footer>
+</div>
+
+</body>
+</html>

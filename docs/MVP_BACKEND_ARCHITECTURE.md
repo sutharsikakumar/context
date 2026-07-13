@@ -2,6 +2,8 @@
 
 How the Day 1 memory backend fits together. For setup see
 `MVP_LOCAL_SETUP.md`; for the end-to-end walkthrough see `MVP_SMOKE_TEST.md`.
+For an illustrated tour of the whole system (client included), open
+`ARCHITECTURE_WALKTHROUGH.html` in a browser.
 
 ## Overview
 
