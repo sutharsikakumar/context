@@ -1,157 +1,182 @@
 /**
- * Memory home screen (brief §11). Composes the memory layer end to end:
- *   useMemories       — browse grid + optimistic/realtime upsert + refresh
- *   useCreateMemory   — text / url / asset-upload creates (optimistic cards)
- *   useMemoryRealtime — per non-terminal card, forwards updates to upsertCard
- *   useSearchMemories — entering a query REPLACES the grid with card results
- * Preserves the template design system (ThemedView/ThemedText/theme). One
- * memory processing never blocks the screen.
+ * Collections screen (home). Rounded collection rows with system-generated
+ * descriptions, a New collection row, a bottom GLOBAL search field, and the
+ * black circular + button (Add item / New collection).
+ *
+ * Search results replace the list with original saved-item cards; clearing
+ * restores the collections. No processing language anywhere.
  */
 
-import { useCallback, useMemo } from 'react';
 import * as ImagePicker from 'expo-image-picker';
-import { StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MemoryComposer } from '@/components/memory/memory-composer';
-import { MemoryList } from '@/components/memory/memory-list';
-import { MemorySubscription } from '@/components/memory/memory-subscription';
-import { SearchBar } from '@/components/memory/search-bar';
+import { CollectionRow } from '@/components/collections/CollectionRow';
+import { ActionMenu } from '@/components/common/ActionMenu';
+import { EmptyState } from '@/components/common/EmptyState';
+import { ErrorState } from '@/components/common/ErrorState';
+import { SavedItemGrid } from '@/components/saved-items/SavedItemGrid';
+import { BottomSearchBar } from '@/components/search/BottomSearchBar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useCreateMemory } from '@/hooks/memory/useCreateMemory';
-import { useMemories } from '@/hooks/memory/useMemories';
-import { useSearchMemories } from '@/hooks/memory/useSearchMemories';
-import type { MemoryCardDTO, SearchResultItem } from '@shared/contracts';
-import { isTerminalStatus, recordAnalyticsEvent } from '@/services/memory';
+import { useCollections } from '@/hooks/collections/useCollections';
+import { useSaveSharedItem } from '@/hooks/saved-items/useSaveSharedItem';
+import { useSavedItems } from '@/hooks/saved-items/useSavedItems';
+import { useSavedItemSearch } from '@/hooks/search/useSavedItemSearch';
+import { useTheme } from '@/hooks/use-theme';
+import { hasDemoData, seedDemoData } from '@/services/saved-items/demoData';
+import type { Collection } from '@/types/collection';
 
-export default function HomeScreen() {
-  const { memories, loading, error, refresh, upsertCard } = useMemories();
-  const { createText, createUrl, createUpload, pending, error: createError } = useCreateMemory();
-  const search = useSearchMemories();
+export default function CollectionsScreen() {
+  const router = useRouter();
+  const theme = useTheme();
+  const { collections, counts, loading, error, refresh } = useCollections();
+  const { effectiveById } = useSavedItems();
+  const search = useSavedItemSearch();
+  const { save, retry, canRetry, error: saveError } = useSaveSharedItem();
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [seeding, setSeeding] = useState(false);
 
-  // Subscribe only to non-terminal cards (ready/failed/needs_review are done).
-  const nonTerminalIds = useMemo(
-    () => memories.filter((m) => !isTerminalStatus(m.status)).map((m) => m.id),
-    [memories],
-  );
-
-  const handleCreateText = useCallback(
-    (text: string) => {
-      void createText({ text })
-        .then((result) => upsertCard(result.card))
-        .catch(() => {
-          /* surfaced via createError; list stays intact */
-        });
+  const openCollection = useCallback(
+    (collection: Collection) => {
+      router.push({
+        pathname: '/collections/[collectionId]',
+        params: { collectionId: collection.id },
+      });
     },
-    [createText, upsertCard],
+    [router],
   );
 
-  const handleCreateUrl = useCallback(
-    (url: string) => {
-      void createUrl({ url })
-        .then((result) => upsertCard(result.card))
-        .catch(() => {
-          /* surfaced via createError */
-        });
-    },
-    [createUrl, upsertCard],
-  );
-
-  const handlePickImage = useCallback(async () => {
+  // Development/demo picker until the native share extension ships.
+  const addItemFromPicker = useCallback(async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) return;
     const picked = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images', 'videos'],
-      quality: 0.8,
+      quality: 0.85,
     });
     if (picked.canceled || picked.assets.length === 0) return;
     const asset = picked.assets[0];
-    try {
-      const result = await createUpload({
-        fileUri: asset.uri,
-        mimeType: asset.mimeType,
-        originalFilename: asset.fileName ?? undefined,
-        // Optimistic `uploading` card appears before the storage upload starts.
-        onOptimisticCard: upsertCard,
-      });
-      upsertCard(result.card);
-    } catch {
-      /* upload error must not crash the list; surfaced via createError */
-    }
-  }, [createUpload, upsertCard]);
+    await save({
+      sourceType: asset.type === 'video' ? 'video' : 'image',
+      localAssetUri: asset.uri,
+      mimeType: asset.mimeType,
+      originalFilename: asset.fileName ?? undefined,
+      sourceApp: 'Photos',
+    });
+  }, [save]);
 
-  const handleRetry = useCallback(() => {
-    // Re-fetch current memory state (processing may have recovered server-side).
-    void refresh();
+  const seedDemo = useCallback(async () => {
+    setSeeding(true);
+    try {
+      if (!(await hasDemoData())) await seedDemoData();
+      await refresh();
+    } finally {
+      setSeeding(false);
+    }
   }, [refresh]);
 
-  const handleSelectResult = useCallback((card: MemoryCardDTO) => {
-    void recordAnalyticsEvent('memory_search_result_selected', { memoryId: card.id });
-  }, []);
-
   const showingResults = search.hasSearched;
-  const displayCards: MemoryCardDTO[] = showingResults
-    ? (search.results as SearchResultItem[])
-    : memories;
+
+  const menuOptions = useMemo(
+    () => [
+      { label: 'Add item', onPress: () => void addItemFromPicker() },
+      { label: 'New collection', onPress: () => router.push('/modals/new-collection') },
+      { label: seeding ? 'Adding demo items…' : 'Add demo items', onPress: () => void seedDemo() },
+    ],
+    [addItemFromPicker, router, seeding, seedDemo],
+  );
 
   const header = (
-    <ThemedView style={styles.header}>
-      <ThemedText type="subtitle">Memories</ThemedText>
-      <SearchBar
-        onSubmit={(q) => void search.search(q)}
-        onClear={search.clear}
-        loading={search.loading}
-        active={showingResults}
-      />
-      {!showingResults ? (
-        <MemoryComposer
-          onSubmitText={handleCreateText}
-          onSubmitUrl={handleCreateUrl}
-          onPickImage={() => void handlePickImage()}
-          pending={pending}
+    <View style={styles.header}>
+      <ThemedText type="subtitle">Collections</ThemedText>
+      {saveError ? (
+        <ErrorState
+          message="Couldn't save that item."
+          onRetry={canRetry ? () => void retry() : undefined}
         />
       ) : null}
-      {createError ? (
-        <ThemedText type="small" style={styles.errorText}>
-          Couldn&apos;t save that — please try again.
-        </ThemedText>
-      ) : null}
-      {error && !showingResults ? (
-        <ThemedText type="small" style={styles.errorText}>
-          Couldn&apos;t load memories. Pull to refresh.
-        </ThemedText>
-      ) : null}
-      {search.error && showingResults ? (
-        <ThemedText type="small" style={styles.errorText}>
-          Search failed — please try again.
-        </ThemedText>
-      ) : null}
-    </ThemedView>
+      {error ? <ErrorState message="Couldn't load your library." onRetry={() => void refresh()} /> : null}
+    </View>
   );
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <MemoryList
-          cards={displayCards}
-          header={header}
-          onRetryCard={handleRetry}
-          onSelectCard={showingResults ? handleSelectResult : undefined}
-          emptyText={
-            showingResults
-              ? 'No results. Try a different description.'
-              : 'No memories yet. Save a note, link, or image to get started.'
-          }
-          refreshing={loading && !showingResults}
-          onRefresh={showingResults ? undefined : refresh}
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+        {showingResults ? (
+          <SavedItemGrid
+            items={search.results}
+            effectiveById={effectiveById}
+            onPressItem={(item) =>
+              router.push({ pathname: '/items/[itemId]', params: { itemId: item.id } })
+            }
+            header={
+              <View style={styles.header}>
+                <ThemedText type="subtitle">Results</ThemedText>
+                {search.error ? <ErrorState message="Search failed — please try again." /> : null}
+              </View>
+            }
+            empty={
+              search.loading ? undefined : (
+                <EmptyState
+                  title="No saved items found"
+                  message="Try a different phrase or remove a filter."
+                />
+              )
+            }
+          />
+        ) : (
+          <FlatList
+            data={collections}
+            keyExtractor={(collection) => collection.id}
+            contentContainerStyle={styles.list}
+            ListHeaderComponent={header}
+            refreshing={loading}
+            onRefresh={() => void refresh()}
+            renderItem={({ item }) => (
+              <CollectionRow
+                collection={item}
+                itemCount={counts.get(item.id)}
+                onPress={openCollection}
+              />
+            )}
+            ListEmptyComponent={
+              loading ? undefined : (
+                <EmptyState
+                  title="No collections yet"
+                  message="Create a collection or start saving items."
+                />
+              )
+            }
+            ListFooterComponent={
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/modals/new-collection')}
+                style={[styles.newRow, { borderColor: theme.backgroundSelected }]}>
+                <ThemedText type="smallBold">New collection</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  +
+                </ThemedText>
+              </Pressable>
+            }
+          />
+        )}
+        <BottomSearchBar
+          placeholder="Search everything you've saved"
+          active={showingResults}
+          onSubmit={(query) => void search.search({ query })}
+          onClear={search.clear}
+          onAction={() => setMenuVisible(true)}
         />
       </SafeAreaView>
-      {/* Headless subscriptions for in-flight memories. */}
-      {nonTerminalIds.map((id) => (
-        <MemorySubscription key={id} memoryId={id} onUpdate={upsertCard} />
-      ))}
+      <ActionMenu
+        visible={menuVisible}
+        options={menuOptions}
+        onDismiss={() => setMenuVisible(false)}
+      />
     </ThemedView>
   );
 }
@@ -167,10 +192,24 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
   },
   header: {
-    gap: Spacing.three,
+    paddingTop: Spacing.three,
     paddingBottom: Spacing.three,
+    gap: Spacing.two,
   },
-  errorText: {
-    color: '#e5484d',
+  list: {
+    paddingHorizontal: Spacing.three,
+    gap: Spacing.two,
+    paddingBottom: Spacing.four,
+  },
+  newRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderStyle: 'dashed',
+    paddingVertical: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    marginTop: Spacing.two,
   },
 });
