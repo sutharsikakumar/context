@@ -7,7 +7,6 @@
  * restores the collections. No processing language anywhere.
  */
 
-import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -23,7 +22,6 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useCollections } from '@/hooks/collections/useCollections';
-import { useSaveSharedItem } from '@/hooks/saved-items/useSaveSharedItem';
 import { useSavedItems } from '@/hooks/saved-items/useSavedItems';
 import { useSavedItemSearch } from '@/hooks/search/useSavedItemSearch';
 import { useTheme } from '@/hooks/use-theme';
@@ -36,7 +34,6 @@ export default function CollectionsScreen() {
   const { collections, counts, loading, error, refresh } = useCollections();
   const { effectiveById } = useSavedItems();
   const search = useSavedItemSearch();
-  const { save, retry, canRetry, error: saveError } = useSaveSharedItem();
   const [menuVisible, setMenuVisible] = useState(false);
   const [seeding, setSeeding] = useState(false);
 
@@ -49,25 +46,6 @@ export default function CollectionsScreen() {
     },
     [router],
   );
-
-  // Development/demo picker until the native share extension ships.
-  const addItemFromPicker = useCallback(async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) return;
-    const picked = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images', 'videos'],
-      quality: 0.85,
-    });
-    if (picked.canceled || picked.assets.length === 0) return;
-    const asset = picked.assets[0];
-    await save({
-      sourceType: asset.type === 'video' ? 'video' : 'image',
-      localAssetUri: asset.uri,
-      mimeType: asset.mimeType,
-      originalFilename: asset.fileName ?? undefined,
-      sourceApp: 'Photos',
-    });
-  }, [save]);
 
   const seedDemo = useCallback(async () => {
     setSeeding(true);
@@ -83,22 +61,16 @@ export default function CollectionsScreen() {
 
   const menuOptions = useMemo(
     () => [
-      { label: 'Add item', onPress: () => void addItemFromPicker() },
+      { label: 'Add item', onPress: () => router.push('/modals/add-item') },
       { label: 'New collection', onPress: () => router.push('/modals/new-collection') },
       { label: seeding ? 'Adding demo items…' : 'Add demo items', onPress: () => void seedDemo() },
     ],
-    [addItemFromPicker, router, seeding, seedDemo],
+    [router, seeding, seedDemo],
   );
 
   const header = (
     <View style={styles.header}>
       <ThemedText type="subtitle">Collections</ThemedText>
-      {saveError ? (
-        <ErrorState
-          message="Couldn't save that item."
-          onRetry={canRetry ? () => void retry() : undefined}
-        />
-      ) : null}
       {error ? <ErrorState message="Couldn't load your library." onRetry={() => void refresh()} /> : null}
     </View>
   );

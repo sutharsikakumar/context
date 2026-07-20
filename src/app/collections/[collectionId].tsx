@@ -227,6 +227,14 @@ export default function CollectionDetailScreen() {
         visible={menuVisible}
         options={[
           {
+            label: 'Save new item here',
+            onPress: () =>
+              router.push({
+                pathname: '/modals/add-item',
+                params: { collectionId: collectionId ?? '' },
+              }),
+          },
+          {
             label: 'Add existing item',
             onPress: () =>
               router.push({

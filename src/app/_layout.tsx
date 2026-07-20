@@ -45,6 +45,10 @@ export default function RootLayout() {
             <Stack.Screen name="collections/[collectionId]" />
             <Stack.Screen name="items/[itemId]" />
             <Stack.Screen
+              name="modals/add-item"
+              options={{ presentation: 'modal' }}
+            />
+            <Stack.Screen
               name="modals/new-collection"
               options={{ presentation: 'modal' }}
             />
